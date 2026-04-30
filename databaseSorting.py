@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-import datetime
+from datetime import datetime
 
 def categoryAnalysis(db, selected):
     #Databse import
@@ -31,25 +31,69 @@ def categoryAnalysis(db, selected):
     return df
 
 
-def matchingMissingSort(db, idLoc, multiCount):
+def matchingMissing(db, idLoc):
     #Filling out dictionaries
-    idCol = db.columns[idLoc]
-    thisColHas = {col: db.loc[db[col].notna() & (db[col] != ''), idCol].tolist() for col in db.columns}
-    missingData = {col: db.loc[db[col].isna() | (db[col] == ''), idCol].tolist() for col in db.columns}
-
-    
-
-
-    if(False):
-        #Priting results
-        print("Number of items that have each datatype")
-        print(db.notna().sum())
-
-        print("Number of items LACK have each datatype")
-        print(db.isna().sum())
+    idCol = idLoc
+    missGroups = {}
+    for x, row in db.iterrows():
+      missedCol = [ col for col in db.columns
+      if row[col] == '' or pd.isna(row[col])]
+      key = ", ".join(sorted(missedCol))
+      missGroups.setdefault(key, []).append(row[idCol])
+    missGroupsTable = []
+    for group, idList in missGroups.items():
+      missGroupsTable.append({"Missing Fields": group, "IDs": idList})
+    return missGroupsTable
 
 
-#def dataValidation(db, idLoc, ??):
+def dataValidation(db, idLoc, dataTypes):
+  results = []
+  for col in db.columns:
+    expectType = dataTypes.get(col)
+    for x, val in db[col].items():
+      id = db.loc[x, idLoc]
+      receivedType = typeSort(val)
+      if expectType == 'Integer':
+        if receivedType != 'int'  and val!='':
+          results.append({
+                        "id": id,
+                        "column": col,
+                        "received": receivedType,
+                        "receivedData" : val
+                    })
+      if expectType == 'String (long)':
+        if receivedType != 'longString' and not pd.isna(val):
+          results.append({
+                        "id": id,
+                        "column": col,
+                        "received": receivedType,
+                        "receivedData" : val
+                    })
+      if expectType == 'String (short)':
+        if receivedType != 'shortString' and not pd.isna(val):
+          results.append({
+                        "id": id,
+                        "column": col,
+                        "received": receivedType,
+                        "receivedData" : val
+                    })
+      if expectType == 'Date':
+        if receivedType != 'date' and not pd.isna(val):
+          results.append({
+                        "id": id,
+                        "column": col,
+                        "received": receivedType,
+                        "receivedData" : val
+                    })
+  return pd.DataFrame(results)
 
-
-#def ignore
+def typeSort(val):
+  if isinstance(val, int):
+      return "int"
+  if isinstance(val, float):
+     return "int"
+  if isinstance(val, str):
+      return "longString" if len(val) >= 25 else "shortString"
+  if isinstance(val, (pd.Timestamp, datetime)):
+      return "date"
+  return type(val).__name__
